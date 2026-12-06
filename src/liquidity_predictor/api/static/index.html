@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Liquidity Trend Predictor — LSTM Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #263244;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --up: #10b981;
+      --down: #f43f5e;
+      --flat: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 24px 20px 48px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 24px;
+    }
+    .title-group h1 {
+      margin: 0;
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .title-group p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    .header-badges {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      text-decoration: none;
+    }
+    .badge-accent {
+      border-color: rgba(56, 189, 248, 0.45);
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.1);
+    }
+    .badge-ok {
+      border-color: rgba(16, 185, 129, 0.45);
+      color: var(--up);
+      background: rgba(16, 185, 129, 0.1);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+    label {
+      display: block;
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+    textarea, input[type="number"], input[type="file"] {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 0.88rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    textarea {
+      min-height: 155px;
+      resize: vertical;
+    }
+    .field { margin-bottom: 16px; }
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--accent);
+      color: #082f49;
+      border-color: var(--accent);
+      flex: 1;
+    }
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 720px) {
+      .kpis { grid-template-columns: repeat(2, 1fr); }
+    }
+    .kpi {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .kpi .kpi-label {
+      font-size: 0.76rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .kpi .kpi-value {
+      margin-top: 6px;
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+    .trend-pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .trend-upward { background: rgba(16, 185, 129, 0.16); color: var(--up); }
+    .trend-downward { background: rgba(244, 63, 94, 0.16); color: var(--down); }
+    .trend-stable { background: rgba(245, 158, 11, 0.16); color: var(--flat); }
+    .chart-wrap {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 18px;
+    }
+    .chart-legend {
+      display: flex;
+      gap: 18px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+    svg#forecastChart {
+      width: 100%;
+      height: 290px;
+      display: block;
+    }
+    .two-col {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 720px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
+    .status-msg {
+      margin-top: 10px;
+      font-size: 0.84rem;
+      min-height: 20px;
+      color: var(--muted);
+    }
+    .status-err { color: var(--down); }
+    .metric-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .metric-item {
+      background: var(--surface-2);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .metric-item span { display: block; font-size: 0.75rem; color: var(--muted); }
+    .metric-item strong { font-size: 1rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <h1>Liquidity Trend Predictor</h1>
+        <p>Multivariate Attention-LSTM forecasting with P10–P90 liquidity risk bands</p>
+      </div>
+      <div class="header-badges">
+        <span class="badge badge-accent">LSTM-Only Model</span>
+        <span id="healthBadge" class="badge">Checking model...</span>
+        <a class="badge" href="/docs" target="_blank" rel="noopener">API Docs</a>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Forecast Inputs</h2>
+
+        <div class="field">
+          <div class="btn-row">
+            <button id="loadSampleBtn" type="button" class="btn-secondary">Load Sample Data</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="horizonInput">Forecast Horizon (days, 1–60)</label>
+          <input id="horizonInput" type="number" min="1" max="60" value="7" />
+        </div>
+
+        <div class="field">
+          <label for="balancesInput">Historical Daily Balances (comma or newline separated)</label>
+          <textarea id="balancesInput" placeholder="Enter at least 30 chronological daily balances..."></textarea>
+        </div>
+
+        <div class="field">
+          <label for="csvInput">Or Upload Liquidity CSV (<code>date,balance</code>)</label>
+          <input id="csvInput" type="file" accept=".csv,text/csv" />
+        </div>
+
+        <div class="btn-row">
+          <button id="predictBtn" type="button" class="btn-primary">Predict Liquidity Trend</button>
+        </div>
+
+        <div id="statusMsg" class="status-msg"></div>
+      </section>
+
+      <section class="card">
+        <div class="kpis">
+          <div class="kpi">
+            <div class="kpi-label">Last Observed</div>
+            <div id="kpiLast" class="kpi-value">—</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Horizon Forecast</div>
+            <div id="kpiForecast" class="kpi-value">—</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Projected Change</div>
+            <div id="kpiPct" class="kpi-value">—</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Trend Signal</div>
+            <div id="kpiTrend" class="kpi-value">—</div>
+          </div>
+        </div>
+
+        <div class="chart-wrap">
+          <div class="chart-legend">
+            <span><span class="dot" style="background:#38bdf8;"></span>Historical Balances</span>
+            <span><span class="dot" style="background:#10b981;"></span>Median Forecast (P50)</span>
+            <span><span class="dot" style="background:rgba(16,185,129,0.35); border:1px solid #10b981;"></span>P10–P90 Risk Band</span>
+          </div>
+          <svg id="forecastChart" viewBox="0 0 760 290" preserveAspectRatio="none"></svg>
+        </div>
+
+        <div class="two-col">
+          <div>
+            <h2>Forecast Schedule</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th>Step</th>
+                  <th>Date / Day</th>
+                  <th>P50 Forecast</th>
+                  <th>P10 – P90 Range</th>
+                </tr>
+              </thead>
+              <tbody id="forecastTableBody">
+                <tr><td colspan="4" style="color:var(--muted);">Run a forecast to view steps.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div>
+            <h2>Model Evaluation (Test Split)</h2>
+            <div id="modelMetrics" class="metric-list">
+              <div class="metric-item"><span>RMSE (Day +1)</span><strong>—</strong></div>
+              <div class="metric-item"><span>MAE (Day +1)</span><strong>—</strong></div>
+              <div class="metric-item"><span>Accuracy (100 - MAPE)</span><strong>—</strong></div>
+              <div class="metric-item"><span>Dir. Accuracy (Day +1)</span><strong>—</strong></div>
+              <div class="metric-item"><span>Horizon Dir. Accuracy</span><strong>—</strong></div>
+              <div class="metric-item"><span>P10–P90 Coverage</span><strong>—</strong></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const fmtCurrency = (v) =>
+      new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(v);
+
+    let loadedDates = [];
+
+    function setStatus(msg, isError = false) {
+      const el = document.getElementById("statusMsg");
+      el.textContent = msg;
+      el.className = isError ? "status-msg status-err" : "status-msg";
+    }
+
+    function parseBalances(raw) {
+      return raw
+        .split(/[\s,;]+/)
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0)
+        .map(Number)
+        .filter((n) => Number.isFinite(n));
+    }
+
+    function renderChart(historyValues, forecastValues, lowerBand = [], upperBand = []) {
+      const svg = document.getElementById("forecastChart");
+      const hist = historyValues.slice(-45);
+      const hasBands = lowerBand.length === forecastValues.length && upperBand.length === forecastValues.length;
+      const all = hasBands ? [...hist, ...lowerBand, ...upperBand] : [...hist, ...forecastValues];
+      if (all.length < 2) {
+        svg.innerHTML = "";
+        return;
+      }
+
+      const W = 760, H = 290;
+      const padL = 78, padR = 20, padT = 18, padB = 30;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const minV = Math.min(...all);
+      const maxV = Math.max(...all);
+      const span = Math.max(maxV - minV, 1);
+      const lo = minV - span * 0.08;
+      const hi = maxV + span * 0.08;
+
+      const totalSteps = hist.length + forecastValues.length;
+      const xAt = (idx) => padL + (idx / (totalSteps - 1)) * plotW;
+      const yAt = (val) => padT + (1 - (val - lo) / (hi - lo)) * plotH;
+
+      const histPts = hist.map((v, i) => `${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`).join(" ");
+      const fStartIdx = hist.length - 1;
+      const lastHist = hist[hist.length - 1];
+      const fPts = [lastHist, ...forecastValues]
+        .map((v, i) => `${xAt(fStartIdx + i).toFixed(1)},${yAt(v).toFixed(1)}`)
+        .join(" ");
+
+      let bandPolygon = "";
+      if (hasBands) {
+        const upperPts = [lastHist, ...upperBand].map(
+          (v, i) => `${xAt(fStartIdx + i).toFixed(1)},${yAt(v).toFixed(1)}`
+        );
+        const lowerPtsRev = [lastHist, ...lowerBand]
+          .map((v, i) => `${xAt(fStartIdx + i).toFixed(1)},${yAt(v).toFixed(1)}`)
+          .reverse();
+        bandPolygon = `<polygon fill="rgba(16, 185, 129, 0.16)" stroke="rgba(16, 185, 129, 0.35)" stroke-width="1" points="${[...upperPts, ...lowerPtsRev].join(" ")}" />`;
+      }
+
+      const gridLines = [0, 0.25, 0.5, 0.75, 1].map((t) => {
+        const y = padT + t * plotH;
+        const val = hi - t * (hi - lo);
+        return `
+          <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#1e293b" stroke-width="1" />
+          <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="11">${fmtCurrency(val)}</text>
+        `;
+      }).join("");
+
+      const splitX = xAt(fStartIdx).toFixed(1);
+      const dots = forecastValues
+        .map((v, i) => {
+          const cx = xAt(hist.length + i).toFixed(1);
+          const cy = yAt(v).toFixed(1);
+          return `<circle cx="${cx}" cy="${cy}" r="3.6" fill="#10b981" />`;
+        })
+        .join("");
+
+      svg.innerHTML = `
+        ${gridLines}
+        ${bandPolygon}
+        <line x1="${splitX}" y1="${padT}" x2="${splitX}" y2="${H - padB}" stroke="#475569" stroke-dasharray="4 4" />
+        <polyline fill="none" stroke="#38bdf8" stroke-width="2.4" points="${histPts}" />
+        <polyline fill="none" stroke="#10b981" stroke-width="2.6" stroke-dasharray="6 4" points="${fPts}" />
+        ${dots}
+        <text x="${padL}" y="${H - 8}" fill="#94a3b8" font-size="11">History (-${hist.length}d)</text>
+        <text x="${splitX}" y="${H - 8}" text-anchor="middle" fill="#94a3b8" font-size="11">Forecast Start</text>
+        <text x="${W - padR}" y="${H - 8}" text-anchor="end" fill="#10b981" font-size="11">+${forecastValues.length}d</text>
+      `;
+    }
+
+    function renderResult(data, historyValues) {
+      document.getElementById("kpiLast").textContent = fmtCurrency(data.last_observed);
+      const endVal = data.forecast_values[data.forecast_values.length - 1];
+      document.getElementById("kpiForecast").textContent = fmtCurrency(endVal);
+      const sign = data.pct_change > 0 ? "+" : "";
+      document.getElementById("kpiPct").textContent = `${sign}${data.pct_change.toFixed(2)}%`;
+
+      const trendEl = document.getElementById("kpiTrend");
+      trendEl.innerHTML = `<span class="trend-pill trend-${data.trend}">${data.trend}</span>`;
+
+      renderChart(historyValues, data.forecast_values, data.lower_band || [], data.upper_band || []);
+
+      const tbody = document.getElementById("forecastTableBody");
+      tbody.innerHTML = data.forecast_values
+        .map((val, idx) => {
+          const label = data.forecast_dates && data.forecast_dates[idx] ? data.forecast_dates[idx] : `Day +${idx + 1}`;
+          const lo = data.lower_band && data.lower_band[idx] != null ? fmtCurrency(data.lower_band[idx]) : "—";
+          const hi = data.upper_band && data.upper_band[idx] != null ? fmtCurrency(data.upper_band[idx]) : "—";
+          return `<tr><td>+${idx + 1}</td><td>${label}</td><td><strong>${fmtCurrency(val)}</strong></td><td style="color:var(--muted);">${lo} – ${hi}</td></tr>`;
+        })
+        .join("");
+    }
+
+    async function loadHealthAndMetrics() {
+      try {
+        const [hRes, mRes] = await Promise.all([fetch("/health"), fetch("/metrics")]);
+        const health = await hRes.json();
+        const badge = document.getElementById("healthBadge");
+        badge.textContent = health.model_loaded
+          ? `Model Ready (lookback: ${health.lookback_window}d)`
+          : "Model Not Loaded";
+        badge.className = health.model_loaded ? "badge badge-ok" : "badge";
+
+        const meta = await mRes.json();
+        if (meta.metrics) {
+          const m = meta.metrics;
+          const hDir = m.horizon_directional_accuracy_pct != null ? `${m.horizon_directional_accuracy_pct.toFixed(1)}%` : "—";
+          const cov = m.band_coverage_pct != null ? `${m.band_coverage_pct.toFixed(1)}%` : "—";
+          document.getElementById("modelMetrics").innerHTML = `
+            <div class="metric-item"><span>RMSE (Day +1)</span><strong>${fmtCurrency(m.rmse)}</strong></div>
+            <div class="metric-item"><span>MAE (Day +1)</span><strong>${fmtCurrency(m.mae)}</strong></div>
+            <div class="metric-item"><span>Accuracy (100 - MAPE)</span><strong>${m.accuracy_pct.toFixed(2)}%</strong></div>
+            <div class="metric-item"><span>Dir. Accuracy (Day +1)</span><strong>${m.directional_accuracy_pct.toFixed(1)}%</strong></div>
+            <div class="metric-item"><span>Horizon Dir. Accuracy</span><strong>${hDir}</strong></div>
+            <div class="metric-item"><span>P10–P90 Coverage</span><strong>${cov}</strong></div>
+          `;
+        }
+      } catch (err) {
+        setStatus("Could not fetch model health/metrics.", true);
+      }
+    }
+
+    async function loadSampleAndPredict() {
+      setStatus("Loading sample liquidity history...");
+      try {
+        const res = await fetch("/sample?tail=60");
+        const data = await res.json();
+        loadedDates = data.dates;
+        document.getElementById("balancesInput").value = data.balances.join(", ");
+        setStatus(`Loaded ${data.balances.length} sample days (lookback ${data.lookback_window}d).`);
+        await runForecast();
+      } catch (err) {
+        setStatus("Failed to load sample data.", true);
+      }
+    }
+
+    async function runForecast() {
+      const btn = document.getElementById("predictBtn");
+      const horizon = Number(document.getElementById("horizonInput").value) || 7;
+      const csvFile = document.getElementById("csvInput").files[0];
+
+      btn.disabled = true;
+      setStatus("Running LSTM inference...");
+
+      try {
+        if (csvFile) {
+          const form = new FormData();
+          form.append("file", csvFile);
+          form.append("horizon", String(horizon));
+          const res = await fetch("/predict-csv", { method: "POST", body: form });
+          const payload = await res.json();
+          if (!res.ok) throw new Error(payload.detail || "CSV prediction failed");
+
+          const text = await csvFile.text();
+          const lines = text.trim().split(/\r?\n/).slice(1);
+          const colVals = lines.map((l) => Number(l.split(",")[1] ?? l.split(",")[0])).filter(Number.isFinite);
+          renderResult(payload, colVals.length ? colVals : [payload.last_observed]);
+          setStatus(`Forecasted ${payload.horizon} days from uploaded CSV (${csvFile.name}).`);
+          return;
+        }
+
+        const balances = parseBalances(document.getElementById("balancesInput").value);
+        const bodyPayload = { balances, horizon };
+        if (loadedDates.length === balances.length) {
+          bodyPayload.dates = loadedDates;
+        }
+        const res = await fetch("/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(bodyPayload),
+        });
+        const payload = await res.json();
+        if (!res.ok) throw new Error(payload.detail || "Prediction failed");
+
+        renderResult(payload, balances);
+        setStatus(`Forecasted ${payload.horizon} days using ${balances.length} input observations.`);
+      } catch (err) {
+        setStatus(err.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    document.getElementById("balancesInput").addEventListener("input", () => {
+      loadedDates = [];
+    });
+
+    document.getElementById("loadSampleBtn").addEventListener("click", () => {
+      document.getElementById("csvInput").value = "";
+      loadSampleAndPredict();
+    });
+    document.getElementById("predictBtn").addEventListener("click", runForecast);
+
+    (async () => {
+      await loadHealthAndMetrics();
+      await loadSampleAndPredict();
+    })();
+  </script>
+</body>
+</html>

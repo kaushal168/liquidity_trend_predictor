@@ -1,4 +1,3 @@
 # Developers
 
-* Kaushal Baid : <kaushalbaid16@gmail.com>
-*
+* Kaushal Baid: <kaushalbaid16@gmail.com>

@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: liquidity-trend-predictor
+    runtime: docker
+    plan: free
+    healthCheckPath: /health

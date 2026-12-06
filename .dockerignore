@@ -1,0 +1,13 @@
+.git/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.keras_cache/
+.user_tmp/
+__pycache__/
+*.py[cod]
+*.h5
+*.keras
+data/processed/
+docs/
+tests/

@@ -1,0 +1,37 @@
+{
+  "config": {
+    "lookback_window": 30,
+    "forecast_horizon": 14,
+    "train_ratio": 0.7,
+    "val_ratio": 0.15,
+    "lstm_units": [
+      64,
+      32
+    ],
+    "dropout_rate": 0.2,
+    "learning_rate": 0.001,
+    "direction_loss_weight": 0.15,
+    "quantiles": [
+      0.1,
+      0.5,
+      0.9
+    ],
+    "batch_size": 32,
+    "epochs": 60,
+    "patience": 12,
+    "trend_threshold_pct": 0.25,
+    "random_seed": 42,
+    "target_col": "balance",
+    "date_col": "date",
+    "artifacts_dir": "artifacts"
+  },
+  "metrics": {
+    "rmse": 25468.052,
+    "mae": 20926.0101,
+    "mape_pct": 1.6769,
+    "accuracy_pct": 98.3231,
+    "directional_accuracy_pct": 60.82,
+    "horizon_directional_accuracy_pct": 70.1,
+    "band_coverage_pct": 72.83
+  }
+}
