@@ -1,6 +1,7 @@
 # Liquidity Trend Predictor
 
 [![CI](https://github.com/kaushal168/liquidity_trend_predictor/actions/workflows/ci.yml/badge.svg)](https://github.com/kaushal168/liquidity_trend_predictor/actions/workflows/ci.yml)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Render-46E3B7)](https://liquidity-trend-predictor.onrender.com)
 
 An **LSTM-only** multivariate time-series forecasting application for predicting daily cash and liquidity balance trajectories, directional trends (`upward` / `downward` / `stable`), and calibrated **P10–P90 liquidity risk bands** — trained with TensorFlow/Keras, exported to **ONNX Runtime** (~165 KB model, ~120–160 MB serving RAM), and served via a FastAPI REST API + zero-dependency interactive web dashboard.
 
